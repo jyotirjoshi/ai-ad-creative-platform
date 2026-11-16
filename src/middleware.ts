@@ -1,0 +1,31 @@
+import { auth } from "@/lib/auth/config";
+import { NextResponse } from "next/server";
+
+export default auth((req) => {
+  const { pathname } = req.nextUrl;
+
+  // Always allow — auth, webhooks, workers (QStash), crons, and static files
+  if (
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/api/auth") ||
+    pathname.startsWith("/api/stripe-webhook") ||
+    pathname.startsWith("/api/workers") ||    // QStash callbacks — verified by signature
+    pathname.startsWith("/api/cron") ||       // Vercel crons — verified by CRON_SECRET
+    pathname.startsWith("/storage") ||
+    pathname.startsWith("/_next") ||
+    pathname === "/favicon.ico"
+  ) {
+    return NextResponse.next();
+  }
+
+  // Protect dashboard and all other API routes
+  if ((pathname.startsWith("/dashboard") || pathname.startsWith("/api")) && !req.auth) {
+    return NextResponse.redirect(new URL("/login", req.url));
+  }
+
+  return NextResponse.next();
+});
+
+export const config = {
+  matcher: ["/dashboard/:path*", "/api/:path*"],
+};

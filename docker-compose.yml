@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: adcreative-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: adcreative
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: adcreative-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+
+  comfyui:
+    image: yanrui/comfyui:latest
+    container_name: adcreative-comfyui
+    restart: unless-stopped
+    ports:
+      - "8188:8188"
+    volumes:
+      - comfyui_output:/output
+      - comfyui_models:/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  crawl4ai:
+    image: unclecode/crawl4ai:latest
+    container_name: adcreative-crawl4ai
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+
+  kokoro:
+    image: ghcr.io/remsky/kokoro-fastapi:latest
+    container_name: adcreative-kokoro
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+
+volumes:
+  pgdata:
+  redisdata:
+  comfyui_output:
+  comfyui_models:

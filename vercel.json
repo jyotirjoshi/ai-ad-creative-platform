@@ -1,0 +1,21 @@
+{
+  "framework": "nextjs",
+  "regions": ["iad1"],
+  "buildCommand": "next build",
+  "installCommand": "npm install",
+  "functions": {
+    "src/app/api/**/*.ts": {
+      "maxDuration": 60
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/pull-results",
+      "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/cron/reset-credits",
+      "schedule": "0 0 1 * *"
+    }
+  ]
+}
