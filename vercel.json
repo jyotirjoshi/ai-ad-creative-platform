@@ -11,7 +11,7 @@
   "crons": [
     {
       "path": "/api/cron/pull-results",
-      "schedule": "0 * * * *"
+      "schedule": "0 0 * * *"
     },
     {
       "path": "/api/cron/reset-credits",
