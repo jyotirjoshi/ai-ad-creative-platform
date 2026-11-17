@@ -1,14 +1,4 @@
 {
   "framework": "nextjs",
-  "regions": ["iad1"],
-  "crons": [
-    {
-      "path": "/api/cron/pull-results",
-      "schedule": "0 0 * * *"
-    },
-    {
-      "path": "/api/cron/reset-credits",
-      "schedule": "0 0 1 * *"
-    }
-  ]
+  "regions": ["iad1"]
 }
