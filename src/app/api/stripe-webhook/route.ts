@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleWebhook } from "@/lib/billing/stripe";
 import { handleStripeSubscription } from "@/lib/billing/plans";
+import type Stripe from "stripe";
 
 export async function POST(req: NextRequest) {
   const payload = Buffer.from(await req.arrayBuffer());
@@ -8,7 +9,10 @@ export async function POST(req: NextRequest) {
 
   try {
     const event = await handleWebhook(payload, signature);
-    await handleStripeSubscription(event);
+    await handleStripeSubscription(event as {
+      type: string;
+      data: { object: Record<string, unknown> };
+    });
     return NextResponse.json({ received: true });
   } catch (err) {
     return NextResponse.json(

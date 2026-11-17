@@ -3,7 +3,14 @@
 import { useEffect, useState } from "react";
 
 export default function FormatsPage() {
-  const [formats, setFormats] = useState<any[]>([]);
+  const [formats, setFormats] = useState<Array<{
+    id: string;
+    key: string;
+    name: string;
+    description: string | null;
+    isBuiltin: boolean;
+    fields: Array<{ key: string; label: string }>;
+  }>>([]);
   const [showForm, setShowForm] = useState(false);
 
   useEffect(() => {
@@ -39,7 +46,7 @@ export default function FormatsPage() {
             <div className="mt-3">
               <p className="text-xs font-medium text-[var(--muted-foreground)]">Fields:</p>
               <div className="mt-1 flex flex-wrap gap-1">
-                {f.fields?.map((field: any) => (
+                {f.fields?.map((field: { key: string; label: string }) => (
                   <span key={field.key} className="rounded-full bg-[var(--secondary)] px-2 py-0.5 text-xs">
                     {field.label}
                   </span>

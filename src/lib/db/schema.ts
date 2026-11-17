@@ -9,10 +9,27 @@ import {
   decimal,
   pgEnum,
   serial,
-  vector,
-  pgPolicy,
+  customType,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
+
+// pgvector column — drizzle-orm/pg-core doesn't export `vector` directly
+// so we define it as a custom type
+const vector = (name: string, config: { dimensions: number }) =>
+  customType<{ data: number[]; driverData: string }>({
+    dataType() {
+      return `vector(${config.dimensions})`;
+    },
+    fromDriver(val: string): number[] {
+      return val
+        .replace(/^\[|\]$/g, "")
+        .split(",")
+        .map(Number);
+    },
+    toDriver(val: number[]): string {
+      return `[${val.join(",")}]`;
+    },
+  })(name);
 
 // ─── Extensions ──────────────────────────────────────────
 // pgvector extension must be enabled before migration
@@ -93,6 +110,12 @@ export const accounts = pgTable("accounts", {
 export const sessions = pgTable("sessions", {
   id: text().primaryKey(),
   userId: uuid().references(() => users.id, { onDelete: "cascade" }).notNull(),
+  expires: timestamp({ mode: "date" }).notNull(),
+});
+
+export const verificationTokens = pgTable("verification_tokens", {
+  identifier: text().notNull(),
+  token: text().notNull(),
   expires: timestamp({ mode: "date" }).notNull(),
 });
 

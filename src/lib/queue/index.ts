@@ -122,8 +122,9 @@ function getBullQueue(name: WorkerName): Queue {
 
 /**
  * Unified enqueue — uses QStash on Vercel, BullMQ locally.
+ * Synchronous — returns the queue object directly.
  */
-export async function getQueue(name: WorkerName) {
+export function getQueue(name: WorkerName) {
   if (process.env.QUEUE_PROVIDER === "bullmq") {
     return {
       add: async (_jobName: string, data: Record<string, unknown>) => {

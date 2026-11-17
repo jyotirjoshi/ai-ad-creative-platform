@@ -33,10 +33,11 @@ export async function GET(req: NextRequest) {
 
   const items = await query;
 
-  let filtered = items;
-  if (type) filtered = filtered.filter((a) => a.type === type);
-  if (status) filtered = filtered.filter((a) => a.status === status);
-  if (campaignId) filtered = filtered.filter((a) => a.campaignId === campaignId);
+  type Asset = typeof items[0];
+  let filtered: Asset[] = items;
+  if (type) filtered = filtered.filter((a: Asset) => a.type === type);
+  if (status) filtered = filtered.filter((a: Asset) => a.status === status);
+  if (campaignId) filtered = filtered.filter((a: Asset) => a.campaignId === campaignId);
 
   return NextResponse.json({ assets: filtered });
 }

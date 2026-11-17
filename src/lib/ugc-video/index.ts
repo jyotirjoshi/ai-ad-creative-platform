@@ -2,10 +2,9 @@
  * AI UGC Video Generator (Feature 9) — Full pipeline:
  * script → voice → video → lip-sync → captions → assembly
  *
+ * All steps call external HTTP APIs — no local file I/O, Vercel-compatible.
  * Uses: Kokoro (voice), Wan 2.x (video), LatentSync (lip-sync),
- * faster-whisper (word-level captions), FFmpeg (assembly)
- *
- * Inspired by OpenShorts pipeline architecture.
+ *       faster-whisper (captions), FFmpeg API (assembly)
  */
 
 import { db } from "@/lib/db";
@@ -15,12 +14,7 @@ import { nanoid } from "nanoid";
 import { callClaudeJSON } from "@/lib/ai/claude";
 import { chargeCredits, refundCredits } from "@/lib/billing/credits";
 import { tracedCall } from "@/lib/tracing/langfuse";
-import { exec } from "child_process";
-import { promisify } from "util";
-import path from "path";
-import { promises as fs } from "fs";
-
-const execAsync = promisify(exec);
+import { saveImage } from "@/lib/image/storage";
 
 // ─── Step 1: Script ────────────────────────────────────
 
@@ -38,11 +32,7 @@ Return JSON:
   "hook": "The opening line (first 3 seconds, must grab attention)",
   "body": "The main script (conversational, authentic, not salesy)",
   "cta": "The call to action (last 3 seconds)",
-  "fullScript": "The complete script as one string, ready for text-to-speech",
-  "wordTimings": [
-    {{ "word": "Stop", "start": 0.0, "end": 0.3 }},
-    ...
-  ]
+  "fullScript": "The complete script as one string, ready for text-to-speech"
 }}
 
 Rules:
@@ -50,6 +40,19 @@ Rules:
 - The hook must stop the scroll
 - Keep within the duration
 - Natural pauses and conversational tone`;
+
+export interface VideoScript {
+  hook: string;
+  body: string;
+  cta: string;
+  fullScript: string;
+}
+
+export interface CaptionSegment {
+  word: string;
+  start: number;
+  end: number;
+}
 
 export async function generateScript(
   brandName: string,
@@ -78,15 +81,7 @@ export async function generateScript(
   });
 }
 
-export interface VideoScript {
-  hook: string;
-  body: string;
-  cta: string;
-  fullScript: string;
-  wordTimings: Array<{ word: string; start: number; end: number }>;
-}
-
-// ─── Step 2: Voice (Kokoro) ────────────────────────────
+// ─── Step 2: Voice (Kokoro) ───────────────────────────
 
 export async function generateVoice(
   script: string,
@@ -97,54 +92,30 @@ export async function generateVoice(
     const response = await fetch(`${kokoroUrl}/api/tts`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        text: script,
-        voice: voiceId,
-        speed: 1.0,
-      }),
+      body: JSON.stringify({ text: script, voice: voiceId, speed: 1.0 }),
     });
-
-    if (!response.ok) {
-      throw new Error(`Kokoro TTS error: ${response.status}`);
-    }
-
-    const audioBuffer = Buffer.from(await response.arrayBuffer());
-    return audioBuffer;
+    if (!response.ok) throw new Error(`Kokoro TTS error: ${response.status}`);
+    return Buffer.from(await response.arrayBuffer());
   });
 }
 
-// ─── Step 3: Video (Wan 2.x) ────────────────────────────
+// ─── Step 3: Video (Wan 2.x) — sends audio as multipart ─
 
 export async function generateVideoClip(
   creatorImageUrl: string,
   audioBuffer: Buffer,
-  workspaceId: string,
 ): Promise<string> {
   return tracedCall("ugc-video-generation", async () => {
     const wanUrl = process.env.WAN_VIDEO_API_URL || "http://localhost:8001";
+    const form = new FormData();
+    form.append("image_url", creatorImageUrl);
+    form.append("audio", new Blob([audioBuffer], { type: "audio/wav" }), "audio.wav");
+    form.append("duration", "auto");
 
-    // Save audio temporarily
-    const audioDir = path.join(process.cwd(), "storage", workspaceId, "temp");
-    await fs.mkdir(audioDir, { recursive: true });
-    const audioPath = path.join(audioDir, `${nanoid()}.wav`);
-    await fs.writeFile(audioPath, audioBuffer);
-
-    const response = await fetch(`${wanUrl}/generate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        image_url: creatorImageUrl,
-        audio_path: audioPath,
-        duration: "auto",
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Wan video error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    return data.video_url as string;
+    const response = await fetch(`${wanUrl}/generate`, { method: "POST", body: form });
+    if (!response.ok) throw new Error(`Wan video error: ${response.status}`);
+    const data = await response.json() as { video_url: string };
+    return data.video_url;
   });
 }
 
@@ -153,32 +124,17 @@ export async function generateVideoClip(
 export async function applyLipSync(
   videoUrl: string,
   audioBuffer: Buffer,
-  workspaceId: string,
 ): Promise<string> {
   return tracedCall("ugc-lip-sync", async () => {
-    const latentSyncUrl =
-      process.env.LATENT_SYNC_API_URL || "http://localhost:8002";
+    const latentSyncUrl = process.env.LATENT_SYNC_API_URL || "http://localhost:8002";
+    const form = new FormData();
+    form.append("video_url", videoUrl);
+    form.append("audio", new Blob([audioBuffer], { type: "audio/wav" }), "audio.wav");
 
-    const audioDir = path.join(process.cwd(), "storage", workspaceId, "temp");
-    await fs.mkdir(audioDir, { recursive: true });
-    const audioPath = path.join(audioDir, `${nanoid()}.wav`);
-    await fs.writeFile(audioPath, audioBuffer);
-
-    const response = await fetch(`${latentSyncUrl}/lipsync`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        video_url: videoUrl,
-        audio_path: audioPath,
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`LatentSync error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    return data.video_url as string;
+    const response = await fetch(`${latentSyncUrl}/lipsync`, { method: "POST", body: form });
+    if (!response.ok) throw new Error(`LatentSync error: ${response.status}`);
+    const data = await response.json() as { video_url: string };
+    return data.video_url;
   });
 }
 
@@ -186,90 +142,51 @@ export async function applyLipSync(
 
 export async function generateCaptions(
   audioBuffer: Buffer,
-  workspaceId: string,
 ): Promise<CaptionSegment[]> {
   return tracedCall("ugc-captions", async () => {
-    // Use faster-whisper via an API endpoint
-    // Could also be a local Python service
     const whisperUrl = process.env.WHISPER_API_URL || "http://localhost:8003";
+    const form = new FormData();
+    form.append("audio", new Blob([audioBuffer], { type: "audio/wav" }), "audio.wav");
+    form.append("word_level", "true");
 
-    const formData = new FormData();
-    const blob = new Blob([audioBuffer], { type: "audio/wav" });
-    formData.append("audio", blob, "audio.wav");
-    formData.append("word_level", "true");
-
-    const response = await fetch(`${whisperUrl}/transcribe`, {
-      method: "POST",
-      body: formData,
-    });
-
-    if (!response.ok) {
-      throw new Error(`Whisper error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    return data.segments as CaptionSegment[];
+    const response = await fetch(`${whisperUrl}/transcribe`, { method: "POST", body: form });
+    if (!response.ok) throw new Error(`Whisper error: ${response.status}`);
+    const data = await response.json() as { segments: CaptionSegment[] };
+    return data.segments;
   });
 }
 
-export interface CaptionSegment {
-  word: string;
-  start: number;
-  end: number;
-}
-
-// ─── Step 6: Assembly (FFmpeg) ───────────────────────────
+// ─── Step 6: Assembly (FFmpeg API) ───────────────────────
 
 export async function assembleVideo(
   videoUrl: string,
   captions: CaptionSegment[],
   workspaceId: string,
-  outputPath: string,
 ): Promise<string> {
   return tracedCall("ugc-assembly", async () => {
-    // Download the video
-    const videoResponse = await fetch(videoUrl);
-    const videoBuffer = Buffer.from(await videoResponse.arrayBuffer());
-
-    const tempDir = path.join(process.cwd(), "storage", workspaceId, "temp");
-    await fs.mkdir(tempDir, { recursive: true });
-    const localVideoPath = path.join(tempDir, `${nanoid()}.mp4`);
-    await fs.writeFile(localVideoPath, videoBuffer);
-
-    // Build caption file (SRT format)
-    const srtPath = path.join(tempDir, `${nanoid()}.srt`);
-    const srtContent = buildSrt(captions);
-    await fs.writeFile(srtPath, srtContent);
-
-    // FFmpeg: burn captions into video
-    const ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg";
-    const { stdout, stderr } = await execAsync(
-      `"${ffmpegPath}" -i "${localVideoPath}" -vf "subtitles=${srtPath}:force_style='FontName=Arial,FontSize=24,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2'" -c:a copy "${outputPath}"`,
-    );
-
-    return outputPath;
+    const ffmpegApiUrl = process.env.FFMPEG_API_URL || "http://localhost:8004";
+    const response = await fetch(`${ffmpegApiUrl}/assemble`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        video_url: videoUrl,
+        captions,
+        style: {
+          font: "Arial",
+          font_size: 24,
+          color: "white",
+          outline_color: "black",
+          outline_width: 2,
+        },
+      }),
+    });
+    if (!response.ok) throw new Error(`FFmpeg API error: ${response.status}`);
+    const data = await response.json() as { video_url: string };
+    return data.video_url;
   });
 }
 
-function buildSrt(captions: CaptionSegment[]): string {
-  return captions
-    .map((cap, i) => {
-      const start = formatSrtTime(cap.start);
-      const end = formatSrtTime(cap.end);
-      return `${i + 1}\n${start} --> ${end}\n${cap.word}\n`;
-    })
-    .join("\n");
-}
-
-function formatSrtTime(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  const ms = Math.floor((seconds % 1) * 1000);
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
-}
-
-// ─── Full Pipeline ──────────────────────────────────────
+// ─── Full Pipeline ───────────────────────────────────────
 
 export async function generateUgcVideo(
   conceptId: string,
@@ -286,58 +203,39 @@ export async function generateUgcVideo(
   await chargeCredits(userId, workspaceId, "ugc_video");
 
   try {
-    // Load creator
     const [creator] = await db
       .select()
       .from(aiCreators)
       .where(eq(aiCreators.id, creatorId))
       .limit(1);
-
     if (!creator) throw new Error("Creator not found");
 
-    // Step 1: Script
-    const script = await generateScript(
-      brandName,
-      product,
-      hook,
-      persona,
-      toneWords,
-      duration,
-    );
+    // 1 — Script
+    const script = await generateScript(brandName, product, hook, persona, toneWords, duration);
 
-    // Step 2: Voice
+    // 2 — Voice
     const voiceId = creator.voiceId || "default";
     const audioBuffer = await generateVoice(script.fullScript, voiceId);
 
-    // Step 3: Video clip
-    const videoUrl = await generateVideoClip(
-      creator.referenceSheetUrl,
-      audioBuffer,
-      workspaceId,
-    );
+    // 3 — Video clip
+    const videoUrl = await generateVideoClip(creator.referenceSheetUrl, audioBuffer);
 
-    // Step 4: Lip-sync
-    const lipSyncedUrl = await applyLipSync(videoUrl, audioBuffer, workspaceId);
+    // 4 — Lip-sync
+    const lipSyncedUrl = await applyLipSync(videoUrl, audioBuffer);
 
-    // Step 5: Captions
-    const captions = await generateCaptions(audioBuffer, workspaceId);
+    // 5 — Captions
+    const captions = await generateCaptions(audioBuffer);
 
-    // Step 6: Assembly
-    const outputPath = path.join(
-      process.cwd(),
-      "storage",
-      workspaceId,
-      "ugc-videos",
-      `${nanoid()}.mp4`,
-    );
-    const finalVideoPath = await assembleVideo(
-      lipSyncedUrl,
-      captions,
-      workspaceId,
-      outputPath,
-    );
+    // 6 — Assembly
+    const finalVideoUrl = await assembleVideo(lipSyncedUrl, captions, workspaceId);
 
-    // Save the asset
+    // Download the final video and store it in S3/R2
+    const videoResponse = await fetch(finalVideoUrl);
+    if (!videoResponse.ok) throw new Error("Failed to download assembled video");
+    const videoBuffer = Buffer.from(await videoResponse.arrayBuffer());
+    const filename = `${nanoid()}.mp4`;
+    const storedUrl = await saveImage(videoBuffer, workspaceId, "ugc-videos", filename);
+
     const [asset] = await db
       .insert(generatedAssets)
       .values({
@@ -347,7 +245,7 @@ export async function generateUgcVideo(
         type: "ugc_video",
         status: "ready",
         script: script.fullScript,
-        videoUrl: finalVideoPath.replace(process.cwd(), ""),
+        videoUrl: storedUrl,
         metadata: {
           hook: script.hook,
           cta: script.cta,
