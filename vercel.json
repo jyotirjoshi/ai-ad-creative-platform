@@ -1,13 +1,6 @@
 {
   "framework": "nextjs",
   "regions": ["iad1"],
-  "buildCommand": "next build",
-  "installCommand": "npm install",
-  "functions": {
-    "src/app/api/**/*.ts": {
-      "maxDuration": 60
-    }
-  },
   "crons": [
     {
       "path": "/api/cron/pull-results",
