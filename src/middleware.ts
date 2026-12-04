@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth/config";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest, type NextFetchEvent, type NextMiddleware } from "next/server";
 
-export default auth((req) => {
+export default async function middleware(req: NextRequest, event: NextFetchEvent) {
   const { pathname } = req.nextUrl;
 
   // Always allow — auth, webhooks, workers (QStash), crons, and static files
@@ -19,6 +19,12 @@ export default auth((req) => {
     return NextResponse.next();
   }
 
+  if (!process.env.DATABASE_URL || !process.env.AUTH_SECRET) {
+    return NextResponse.json({ error: "Application setup required: configure database and authentication." }, { status: 503 });
+  }
+
+  // Lazy Auth.js configuration returns a promise of the wrapped handler.
+  const handler = await auth((req) => {
   // Protect dashboard and all other API routes
   if ((pathname.startsWith("/dashboard") || pathname.startsWith("/api")) && !req.auth) {
     if (pathname.startsWith("/api")) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -26,7 +32,9 @@ export default auth((req) => {
   }
 
   return NextResponse.next();
-});
+  });
+  return (handler as unknown as NextMiddleware)(req, event);
+}
 
 export const config = {
   matcher: ["/dashboard/:path*", "/api/:path*"],
