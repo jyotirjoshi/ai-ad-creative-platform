@@ -21,7 +21,7 @@ export async function removeBackground(
   opts?: RemoveBgOptions,
 ): Promise<Buffer> {
   const formData = new FormData();
-  const blob = new Blob([imageBuffer], { type: "image/png" });
+  const blob = new Blob([new Uint8Array(imageBuffer)], { type: "image/png" });
   formData.append("file", blob, "image.png");
   if (opts?.model) formData.append("model", opts.model);
 

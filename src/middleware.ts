@@ -9,6 +9,7 @@ export default auth((req) => {
     pathname.startsWith("/login") ||
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/api/stripe-webhook") ||
+    pathname === "/api/ai-video/webhook" ||
     pathname.startsWith("/api/workers") ||    // QStash callbacks — verified by signature
     pathname.startsWith("/api/cron") ||       // Vercel crons — verified by CRON_SECRET
     pathname.startsWith("/storage") ||
@@ -20,6 +21,7 @@ export default auth((req) => {
 
   // Protect dashboard and all other API routes
   if ((pathname.startsWith("/dashboard") || pathname.startsWith("/api")) && !req.auth) {
+    if (pathname.startsWith("/api")) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     return NextResponse.redirect(new URL("/login", req.url));
   }
 

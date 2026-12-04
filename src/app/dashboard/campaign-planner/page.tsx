@@ -1,19 +1,28 @@
 "use client";
 
-import { useState } from "react";
+
 import { useChat } from "@ai-sdk/react";
+import { useState } from "react";
+import { DefaultChatTransport } from "ai";
+import { useWorkspace } from "@/lib/workspace-context";
 
 export default function CampaignPlannerPage() {
   const [brandProfileId, setBrandProfileId] = useState("");
   const [researchId, setResearchId] = useState("");
 
-  const { messages, input, handleInputChange, handleSubmit, isLoading } = useChat({
-    api: "/api/campaign-planner",
-    body: { brandProfileId, researchId },
-    headers: {
-      "x-workspace-id": typeof window !== "undefined" ? localStorage.getItem("workspaceId") || "" : "",
-    },
+  const { workspaceId } = useWorkspace();
+  const [input, setInput] = useState("");
+  const { messages, sendMessage, status } = useChat({
+    transport: new DefaultChatTransport({ api: "/api/campaign-planner", headers: { "x-workspace-id": workspaceId || "" } }),
   });
+  const isLoading = status === "submitted" || status === "streaming";
+  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => setInput(event.target.value);
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!input.trim() || isLoading) return;
+    void sendMessage({ text: input }, { body: { brandProfileId, researchId }, headers: { "x-workspace-id": workspaceId || "" } });
+    setInput("");
+  };
 
   return (
     <div className="space-y-6">
@@ -59,7 +68,7 @@ export default function CampaignPlannerPage() {
                     : "bg-[var(--secondary)] text-[var(--foreground)]"
                 }`}
               >
-                <p className="whitespace-pre-wrap text-sm">{m.content}</p>
+                <p className="whitespace-pre-wrap text-sm">{m.parts.filter(p => p.type === "text").map(p => p.text).join("")}</p>
               </div>
             </div>
           ))}

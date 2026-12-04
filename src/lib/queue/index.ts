@@ -22,6 +22,7 @@ export const WORKER_ROUTES = {
   remixAd: "/api/workers/remix-ad",
   generateCreator: "/api/workers/generate-creator",
   ugcVideo: "/api/workers/ugc-video",
+  aiVideo: "/api/workers/ai-video",
   metaLaunch: "/api/workers/meta-launch",
   pullResults: "/api/workers/pull-results",
   schedulePost: "/api/workers/schedule-post",

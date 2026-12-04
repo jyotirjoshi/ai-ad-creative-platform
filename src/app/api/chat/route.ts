@@ -1,3 +1,4 @@
+import { convertToModelMessages } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/config";
 import { runChatAgent } from "@/lib/chat-agent";
@@ -15,10 +16,10 @@ export async function POST(req: NextRequest) {
 
   const { messages } = await req.json();
 
-  const result = await runChatAgent(messages, {
+  const result = await runChatAgent(await convertToModelMessages(messages), {
     workspaceId,
     userId: session.user.id,
   });
 
-  return result.toDataStreamResponse();
+  return result.toUIMessageStreamResponse();
 }
