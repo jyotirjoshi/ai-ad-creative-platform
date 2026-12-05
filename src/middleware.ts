@@ -1,3 +1,4 @@
+import { pilotEnabled, pilotAuthorized, pilotIdentity } from "@/lib/ai-video/pilot";
 import { auth } from "@/lib/auth/config";
 import { NextResponse, type NextRequest, type NextFetchEvent, type NextMiddleware } from "next/server";
 
@@ -16,6 +17,15 @@ export default async function middleware(req: NextRequest, event: NextFetchEvent
     pathname.startsWith("/_next") ||
     pathname === "/favicon.ico"
   ) {
+    return NextResponse.next();
+  }
+
+  const pilotRoute = pathname === "/dashboard/ugc-videos" || pathname.startsWith("/api/ai-video/") || (pathname === "/api/workspaces" && req.method === "GET");
+  if (pilotEnabled() && pilotRoute) {
+    if (!process.env.DATABASE_URL || !pilotIdentity() || (process.env.UGC_PILOT_PASSWORD || "").length < 24)
+      return NextResponse.json({ error: "Private pilot setup is incomplete." }, { status: 503 });
+    if (!(await pilotAuthorized(req.headers)))
+      return new NextResponse("Private pilot access required", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="InBFF private pilot", charset="UTF-8"', "Cache-Control": "no-store" } });
     return NextResponse.next();
   }
 

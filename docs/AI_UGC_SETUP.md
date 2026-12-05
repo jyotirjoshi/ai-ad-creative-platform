@@ -158,3 +158,13 @@ The old `/api/ugc-video` and `/api/workers/ugc-video` endpoints return 410 to pr
 - [OpenAI Chat API](https://developers.openai.com/api/reference/resources/chat)
 
 HeyGen's referenced official skill repository is archived; confirm account-specific availability with the live API during the acceptance test. No live provider quality, latency or cost results are claimed here.
+
+## Private pilot without Google sign-in
+
+The public `/try` page explains the workflow without invoking paid APIs. For a private single-user test, set `UGC_PILOT_MODE=true`, create a dedicated Neon database, enable `vector`, initialize the schema with `npm run db:push`, then run `npm run db:ugc-migrate`. Do not use schema push on an existing customer database; use reviewed migrations there.
+
+Run `node --import tsx scripts/init-ugc-pilot.ts`. It creates one dedicated pilot user and workspace, and prints the two non-secret IDs to set as `UGC_PILOT_USER_ID` and `UGC_PILOT_WORKSPACE_ID`. Set a random `UGC_PILOT_PASSWORD` of at least 24 characters directly in Vercel. Redeploy and enter username `pilot` plus that password in the browser's access prompt. Google OAuth and AUTH_SECRET are not required for these pilot routes. Existing authentication remains required for all other app features. Do not disable Vercel's deployment protection without separately configuring provider/queue access.
+
+The pilot uses the same ownership checks, script approval, durable jobs, limits, and private media storage. It does not expose paid generation anonymously. Cross-origin browser writes are rejected. `NEXT_PUBLIC_APP_URL` must exactly match the HTTPS origin used for the pilot.
+
+For a complete video the required services remain: Neon, Gemini, HeyGen, Creatomate, QStash, private S3/R2 storage, and an approved creator image/voice. Google login, Stripe, affiliate campaigns, analytics, and team onboarding can wait. For the first quality experiment alone, a HeyGen presenter clip can be assessed separately; that is not the composed/captioned final MP4.

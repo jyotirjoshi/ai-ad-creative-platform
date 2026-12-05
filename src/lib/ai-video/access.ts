@@ -1,3 +1,4 @@
+import { pilotEnabled, pilotAuthorized, pilotIdentity } from "./pilot";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth/config";
 import { db } from "@/lib/db";
@@ -23,6 +24,15 @@ export class HttpError extends Error {
   }
 }
 export async function context(req: Request) {
+  if (pilotEnabled()) {
+    if (!(await pilotAuthorized(req.headers))) throw new HttpError(401, "Private pilot access required");
+    const identity = pilotIdentity()!;
+    const requested = req.headers.get("x-workspace-id");
+    if (requested && requested !== identity.workspaceId) throw new HttpError(403, "Workspace access denied");
+    const [workspace] = await db.select({ id: workspaces.id }).from(workspaces).where(and(eq(workspaces.id, identity.workspaceId), eq(workspaces.ownerId, identity.userId))).limit(1);
+    if (!workspace) throw new HttpError(503, "Pilot workspace has not been initialized");
+    return identity;
+  }
   const session = await auth();
   if (!session?.user?.id) throw new HttpError(401, "Sign in to continue");
   const parsed = z.string().uuid().safeParse(req.headers.get("x-workspace-id"));
