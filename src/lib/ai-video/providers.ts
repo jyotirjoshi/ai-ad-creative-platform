@@ -37,13 +37,14 @@ export async function draftScript(
   product: ProductSnapshot,
   videoType: VideoType,
 ) {
+  const gemini = Boolean(process.env.GEMINI_API_KEY);
   const response = await jsonRequest(
-    "https://api.openai.com/v1/chat/completions",
-    process.env.OPENAI_API_KEY,
-    "OpenAI",
+    gemini ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions" : "https://api.openai.com/v1/chat/completions",
+    gemini ? process.env.GEMINI_API_KEY : process.env.OPENAI_API_KEY,
+    gemini ? "Gemini" : "OpenAI",
     {
-      model: process.env.OPENAI_SCRIPT_MODEL || "gpt-4.1-mini",
-      max_completion_tokens: 700,
+      model: gemini ? (process.env.GEMINI_SCRIPT_MODEL || "gemini-2.5-flash") : (process.env.OPENAI_SCRIPT_MODEL || "gpt-4.1-mini"),
+      ...(gemini ? { max_tokens: 700, reasoning_effort: "none" } : { max_completion_tokens: 700 }),
       response_format: {
         type: "json_schema",
         json_schema: {
