@@ -168,3 +168,11 @@ Run `node --import tsx scripts/init-ugc-pilot.ts`. It creates one dedicated pilo
 The pilot uses the same ownership checks, script approval, durable jobs, limits, and private media storage. It does not expose paid generation anonymously. Cross-origin browser writes are rejected. `NEXT_PUBLIC_APP_URL` must exactly match the HTTPS origin used for the pilot.
 
 For a complete video the required services remain: Neon, Gemini, HeyGen, Creatomate, QStash, private S3/R2 storage, and an approved creator image/voice. Google login, Stripe, affiliate campaigns, analytics, and team onboarding can wait. For the first quality experiment alone, a HeyGen presenter clip can be assessed separately; that is not the composed/captioned final MP4.
+
+## Standalone self-serve presenter demo
+
+`/demo` is separate from the production Studio. It requires only the configured Gemini and HeyGen keys, a private Vercel Blob store, and a random `DEMO_ACCESS_TOKEN` (32+ characters). A private `/demo#access=TOKEN` link exchanges the fragment token for an HttpOnly, Secure, SameSite=Strict cookie and removes the fragment from the address bar. Rotating the token revokes all demo sessions. Never commit the token or put it in NEXT_PUBLIC variables.
+
+This demo supports manual product facts, Gemini drafts, exact script/rights approval, curated HeyGen public portrait looks, 720p 9:16 presenter generation, status checks, private job history, and provider-hosted MP4 links. It does NOT claim to deliver Creatomate captions, product overlays, campaign links, or permanent video storage. Download promptly. No Neon, OAuth, QStash, or Creatomate credentials are required for this limited demo. The existing full Studio remains unchanged.
+
+Blob stores JSON job records and atomic no-overwrite reservations. The demo allows 20 script requests and 3 video submissions per UTC day. Duplicate request IDs cannot trigger another paid submission; ambiguous submission errors remain needs_review. Paid POST requests are never automatically retried. Do not clear reservations without reconciling HeyGen's dashboard. The selected creators must be allowed by the account's commercial-use terms. API credits and model permissions are still required in HeyGen. The app does not buy credits or upgrade plans automatically.

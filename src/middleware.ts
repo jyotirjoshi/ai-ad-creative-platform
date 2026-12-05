@@ -5,6 +5,9 @@ import { NextResponse, type NextRequest, type NextFetchEvent, type NextMiddlewar
 export default async function middleware(req: NextRequest, event: NextFetchEvent) {
   const { pathname } = req.nextUrl;
 
+  // Standalone demo authenticates its own cookie and never enters the app DB.
+  if (pathname === "/api/demo") return NextResponse.next();
+
   // Always allow — auth, webhooks, workers (QStash), crons, and static files
   if (
     pathname.startsWith("/login") ||
