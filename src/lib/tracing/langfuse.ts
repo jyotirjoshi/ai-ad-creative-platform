@@ -37,12 +37,12 @@ export async function tracedCall<T>(
 
   try {
     const result = await fn();
-    generation.end({ output: result, status: "success" });
+    generation.end({ output: result, level: "DEFAULT" });
     return result;
   } catch (err) {
     generation.end({
-      status: "error",
-      error: err instanceof Error ? err.message : String(err),
+      level: "ERROR",
+      statusMessage: err instanceof Error ? err.message : String(err),
     });
     throw err;
   }

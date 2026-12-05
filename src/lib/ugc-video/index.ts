@@ -109,7 +109,7 @@ export async function generateVideoClip(
     const wanUrl = process.env.WAN_VIDEO_API_URL || "http://localhost:8001";
     const form = new FormData();
     form.append("image_url", creatorImageUrl);
-    form.append("audio", new Blob([audioBuffer], { type: "audio/wav" }), "audio.wav");
+    form.append("audio", new Blob([new Uint8Array(audioBuffer)], { type: "audio/wav" }), "audio.wav");
     form.append("duration", "auto");
 
     const response = await fetch(`${wanUrl}/generate`, { method: "POST", body: form });
@@ -129,7 +129,7 @@ export async function applyLipSync(
     const latentSyncUrl = process.env.LATENT_SYNC_API_URL || "http://localhost:8002";
     const form = new FormData();
     form.append("video_url", videoUrl);
-    form.append("audio", new Blob([audioBuffer], { type: "audio/wav" }), "audio.wav");
+    form.append("audio", new Blob([new Uint8Array(audioBuffer)], { type: "audio/wav" }), "audio.wav");
 
     const response = await fetch(`${latentSyncUrl}/lipsync`, { method: "POST", body: form });
     if (!response.ok) throw new Error(`LatentSync error: ${response.status}`);
@@ -146,7 +146,7 @@ export async function generateCaptions(
   return tracedCall("ugc-captions", async () => {
     const whisperUrl = process.env.WHISPER_API_URL || "http://localhost:8003";
     const form = new FormData();
-    form.append("audio", new Blob([audioBuffer], { type: "audio/wav" }), "audio.wav");
+    form.append("audio", new Blob([new Uint8Array(audioBuffer)], { type: "audio/wav" }), "audio.wav");
     form.append("word_level", "true");
 
     const response = await fetch(`${whisperUrl}/transcribe`, { method: "POST", body: form });

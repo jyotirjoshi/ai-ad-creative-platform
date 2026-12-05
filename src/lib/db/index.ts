@@ -36,3 +36,5 @@ export const db: DrizzleDb = new Proxy({} as DrizzleDb, {
 
 export type DB = DrizzleDb;
 export { schema };
+
+export { getInstance as getDatabase };

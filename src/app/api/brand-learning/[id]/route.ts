@@ -1,67 +1,38 @@
-import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth/config";
-import { getBrandProfile, updateBrandProfile } from "@/lib/brand-learning/extractor";
+import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { brandProfiles } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
-
-export async function GET(
-  req: NextRequest,
-  { params }: { params: { id: string } },
-) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const profile = await getBrandProfile(params.id);
-  if (!profile) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  }
-
-  return NextResponse.json({ profile });
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { context, HttpError, route } from "@/lib/ai-video/access";
+async function ownedBrand(req: Request, id: string) {
+  const ctx = await context(req);
+  z.string().uuid().parse(id);
+  const [profile] = await db.select().from(brandProfiles).where(and(eq(brandProfiles.id, id), eq(brandProfiles.workspaceId, ctx.workspaceId)));
+  if (!profile) throw new HttpError(404, "Brand not found");
+  return profile;
 }
-
-/**
- * Edit a brand profile (Feature 1 — user can edit the profile).
- */
-export async function PATCH(
-  req: NextRequest,
-  { params }: { params: { id: string } },
-) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const updates = await req.json();
-  const allowedFields = [
-    "name", "products", "valueProps", "toneWords", "palette",
-    "audience", "productImages",
-  ];
-
-  const filtered: Record<string, unknown> = {};
-  for (const key of allowedFields) {
-    if (key in updates) {
-      filtered[key] = updates[key];
-    }
-  }
-
-  await updateBrandProfile(params.id, filtered);
-
-  const profile = await getBrandProfile(params.id);
-  return NextResponse.json({ profile });
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return route(async () => NextResponse.json({ profile: await ownedBrand(req, (await params).id) }));
 }
-
-export async function DELETE(
-  req: NextRequest,
-  { params }: { params: { id: string } },
-) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  await db.delete(brandProfiles).where(eq(brandProfiles.id, params.id));
-  return NextResponse.json({ status: "deleted" });
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return route(async () => {
+    const existing = await ownedBrand(req, (await params).id);
+    const updates = z.object({
+      name: z.string().min(1).max(200).optional(),
+      products: z.array(z.object({ name: z.string().min(1).max(200), description: z.string().max(10000), price: z.string().max(100).optional(), imageUrl: z.string().url().optional(), features: z.array(z.string().max(1000)).max(30).optional() })).max(200).optional(),
+      valueProps: z.array(z.string()).optional(), toneWords: z.array(z.string()).optional(),
+      palette: z.array(z.object({ hex: z.string(), name: z.string(), usage: z.string() })).optional(),
+      audience: z.array(z.object({ name: z.string(), demographics: z.string(), interests: z.array(z.string()) })).optional(),
+      productImages: z.array(z.string().url()).optional(),
+    }).parse(await req.json());
+    const [profile] = await db.update(brandProfiles).set({ ...updates, updatedAt: new Date() }).where(eq(brandProfiles.id, existing.id)).returning();
+    return NextResponse.json({ profile });
+  });
+}
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return route(async () => {
+    const profile = await ownedBrand(req, (await params).id);
+    await db.delete(brandProfiles).where(eq(brandProfiles.id, profile.id));
+    return NextResponse.json({ status: "deleted" });
+  });
 }

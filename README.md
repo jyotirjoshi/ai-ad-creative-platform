@@ -1,11 +1,17 @@
-# AI Ad Creative Platform
+# InBFF — AI Ad Creative Platform
 
 Generate, test, and scale ad creative with AI. 16 interconnected features covering the full ad creative pipeline from brand analysis to performance optimization.
+
+## AI UGC Studio
+
+The UGC flow now uses OpenAI script drafting, HeyGen Avatar IV presenters and Creatomate composition, with script approval, licensed creator curation, asynchronous jobs, private MP4 storage, previews, downloads and campaign association.
+
+**Start here:** [AI UGC setup guide](docs/AI_UGC_SETUP.md) and [environment variable example](docs/ai-video.env.example). Provider credentials and a real-product acceptance test are required before launch. Configure Google OAuth: the former email-only credentials login has been removed.
 
 ## Quick Start
 
 ### Prerequisites
-- Node.js 20+
+- Node.js 24+
 - Docker (for Postgres, Redis, ComfyUI, Crawl4AI)
 - Anthropic API key (Claude)
 - Meta Ad Library API access
@@ -62,7 +68,7 @@ Generate, test, and scale ad creative with AI. 16 interconnected features coveri
 | 6 | **Static Ad Generator** | Claude writes copy → Qwen-Image renders ad with text inside the image via ComfyUI |
 | 7 | **Remix Anything** | Vision model analyzes competitor ad → Qwen-Image-Edit rebuilds it for your brand (copies idea, not branding) |
 | 8 | **AI Creator Studio** | Generate AI creator reference sheets with Qwen-Image. Same face reused across videos. |
-| 9 | **AI UGC Video Generator** | Script → voice (Kokoro) → video (Wan 2.x) → lip-sync (LatentSync) → captions (faster-whisper) → assembly (FFmpeg) |
+| 9 | **AI UGC Studio** | Product → approved OpenAI script → licensed HeyGen Avatar IV presenter → Creatomate captions/branding → private vertical MP4 |
 | 10 | **Approval Queue** | Swipe-style card queue. Approve, reject, or "make more like this". Rejections become learnings. |
 | 11 | **Content Calendar** | Schedule approved assets to TikTok, Instagram, YouTube Shorts via Postiz. Auto-fill empty slots. |
 | 12 | **Bulk Meta Launch** | Create campaigns, ad sets, and ads through Meta Marketing API. Records IDs for matching. |

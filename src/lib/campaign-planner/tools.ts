@@ -26,7 +26,7 @@ import { callClaudeJSON } from "@/lib/ai/claude";
  */
 export const readBrandProfileTool = tool({
   description: "Read the full brand profile including products, value props, tone, palette, and audience",
-  parameters: z.object({
+  inputSchema: z.object({
     brandProfileId: z.string().uuid(),
   }),
   execute: async ({ brandProfileId }) => {
@@ -53,7 +53,7 @@ export const readBrandProfileTool = tool({
  */
 export const readPersonasTool = tool({
   description: "Read all personas (pains, desires, language) and audience gaps from research",
-  parameters: z.object({
+  inputSchema: z.object({
     researchId: z.string().uuid(),
   }),
   execute: async ({ researchId }) => {
@@ -89,7 +89,7 @@ export const readPersonasTool = tool({
  */
 export const readRadarWinnersTool = tool({
   description: "Read competitor ads flagged as likely winners (long-running) from Ad Radar",
-  parameters: z.object({
+  inputSchema: z.object({
     workspaceId: z.string().uuid(),
     limit: z.number().default(20),
   }),
@@ -123,7 +123,7 @@ export const readRadarWinnersTool = tool({
  */
 export const readLearningsTool = tool({
   description: "Read the most relevant past learnings from rejected assets and performance results",
-  parameters: z.object({
+  inputSchema: z.object({
     workspaceId: z.string().uuid(),
     limit: z.number().default(10),
   }),
@@ -149,7 +149,7 @@ export const readLearningsTool = tool({
  */
 export const listFormatsTool = tool({
   description: "List all available ad format templates (meme, tweet, billboard, etc.)",
-  parameters: z.object({
+  inputSchema: z.object({
     workspaceId: z.string().uuid().optional(),
   }),
   execute: async ({ workspaceId }) => {
@@ -176,7 +176,7 @@ export const listFormatsTool = tool({
  */
 export const proposeCampaignTool = tool({
   description: "Propose a complete campaign plan with audiences, angles, hooks, and format mix. User must approve before generation.",
-  parameters: z.object({
+  inputSchema: z.object({
     campaignName: z.string(),
     audiences: z.array(z.string()).describe("Target audience labels"),
     angles: z.array(z.string()).describe("Key messaging angles"),
@@ -207,7 +207,7 @@ export const proposeCampaignTool = tool({
  */
 export const saveCampaignTool = tool({
   description: "Save an approved campaign with its concepts to the database",
-  parameters: z.object({
+  inputSchema: z.object({
     workspaceId: z.string().uuid(),
     brandProfileId: z.string().uuid().optional(),
     researchId: z.string().uuid().optional(),
