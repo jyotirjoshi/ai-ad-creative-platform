@@ -4,6 +4,8 @@ The implementation lives at `/dashboard/ugc-videos`. It uses the existing Next.j
 
 **Live provider generation has not been validated yet:** credentials are not available in the development environment. Finish the account setup and run the acceptance test below before enabling customer use. Automated tests use a real embedded PostgreSQL engine and mocked paid-provider responses, not live avatar generation.
 
+Gemini script drafting is supported via Google’s OpenAI-compatible endpoint. Set `GEMINI_API_KEY` and optionally `GEMINI_SCRIPT_MODEL` (default `gemini-2.5-flash`). Gemini takes priority when its key is present; otherwise the existing OpenAI configuration is used. A provider error never silently switches providers. Script validation and user approval remain mandatory.
+
 ## 1. Configure server environment variables
 
 Add these in your hosting provider’s environment settings (for local development use `.env.local`). Never add credentials to a `NEXT_PUBLIC_*` variable, git, screenshots or chat. `NEXT_PUBLIC_APP_URL` is only your public app origin.
