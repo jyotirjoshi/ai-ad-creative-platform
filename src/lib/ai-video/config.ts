@@ -14,8 +14,8 @@ export function avatars() {
 }
 export function readiness() {
   const missing: string[] = [];
+  if (!process.env.GEMINI_API_KEY && !process.env.OPENAI_API_KEY) missing.push("GEMINI_API_KEY or OPENAI_API_KEY");
   for (const key of [
-    "OPENAI_API_KEY",
     "HEYGEN_API_KEY",
     "CREATOMATE_API_KEY",
     "AI_VIDEO_WEBHOOK_SECRET",
@@ -56,7 +56,7 @@ export function readiness() {
   return {
     ready: missing.length === 0,
     missing,
-    scriptsReady: Boolean(process.env.OPENAI_API_KEY),
+    scriptsReady: Boolean(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY),
     estimatedUsdPerMinute: Number.isFinite(rate) && rate > 0 ? rate : null,
   };
 }
