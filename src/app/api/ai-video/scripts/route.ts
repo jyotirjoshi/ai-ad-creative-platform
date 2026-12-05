@@ -9,10 +9,10 @@ export async function POST(req: Request) {
     const ctx = await context(req);
     const input = scriptRequestSchema.parse(await req.json());
     const product = await ownedProduct(ctx.workspaceId, input.productId);
-    if (!process.env.OPENAI_API_KEY)
+    if (!process.env.GEMINI_API_KEY && !process.env.OPENAI_API_KEY)
       throw new HttpError(
         503,
-        "Script drafting is not configured. Add OPENAI_API_KEY, or write a script manually.",
+        "Script drafting is not configured. Add GEMINI_API_KEY or OPENAI_API_KEY, or write a script manually.",
       );
     await rateLimit(ctx.userId, "script-minute", 5, 60_000);
     await rateLimit(ctx.userId, "script-day", 50, 86_400_000);
