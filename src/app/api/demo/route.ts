@@ -1,3 +1,4 @@
+import {voiceForLanguage,disclosedScript} from '@/lib/studio/language';
 import {getAsset,assetBytes} from '@/lib/studio/assets';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -10,7 +11,7 @@ import { draftScript } from '@/lib/ai-video/providers';
 import { videoTypeSchema } from '@/lib/ai-video/contracts';
 export const runtime='nodejs';
 export const maxDuration=60;
-const productSchema=z.object({name:z.string().trim().min(2).max(100),description:z.string().trim().min(10).max(1200),brand:z.string().trim().max(80).default(''),format:videoTypeSchema,imageId:z.string().uuid().optional()});
+const productSchema=z.object({name:z.string().trim().min(2).max(100),description:z.string().trim().min(10).max(1200),brand:z.string().trim().max(80).default(''),format:videoTypeSchema,language:z.enum(['en','es-419']).default('en'),imageId:z.string().uuid().optional()});
 type Job={id:string;name:string;script:string;creator:string;createdAt:string;status:string;providerId?:string;fingerprint:string;error?:string};
 const reply=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
 async function heygen(path:string,body?:unknown){
@@ -48,14 +49,15 @@ export async function POST(req:Request){
    const image=p.imageId?await getAsset(p.imageId):null;
    if(p.imageId && (!image || image.kind!=='product'))return reply({error:'Product image not found'},400);
    const imageData=image?'data:image/jpeg;base64,'+(await assetBytes(image)).toString('base64'):undefined;
-   const result=await draftScript({id:'demo',brandProfileId:'demo',brandName:p.brand,name:p.name,description:p.description,features:[],imageUrl:'',brandColor:'#6366f1'},p.format,imageData);
+   const result=await draftScript({id:'demo',brandProfileId:'demo',brandName:p.brand,name:p.name,description:p.description,features:[],imageUrl:'',brandColor:'#6366f1'},p.format,imageData,p.language);
    return reply(result);
   }
   if(body.action!=='generate')return reply({error:'Unknown action'},400);
-  const input=z.object({faceAssetId:z.string().uuid().optional(),requestId:z.string().uuid(),product:productSchema,creatorId:z.string(),script:z.string().trim().min(20).max(900),approved:z.literal(true),rightsConfirmed:z.literal(true)}).parse(body);
+  const input=z.object({spanishVoice:z.string().optional(),faceAssetId:z.string().uuid().optional(),requestId:z.string().uuid(),product:productSchema,creatorId:z.string(),script:z.string().trim().min(20).max(900),approved:z.literal(true),rightsConfirmed:z.literal(true)}).parse(body);
   if(input.script.split(/\s+/).length>100)return reply({error:'Keep the script to 100 words or fewer.'},400);
   const warning=claimWarning(input.script);if(warning)return reply({error:warning},400);
   const creator=demoCreators.find(c=>c.id===input.creatorId);if(!creator)return reply({error:'Select a creator'},400);
+  const voice=voiceForLanguage(input.product.language,input.spanishVoice,creator.voiceId);
   const face=input.faceAssetId?await getAsset(input.faceAssetId):null;
   if(input.faceAssetId && (!face || face.kind!=='face' || !face.consent))return reply({error:'Upload a face photo with permission confirmed.'},400);
   const faceData=face?(await assetBytes(face)).toString('base64'):null;
@@ -68,7 +70,7 @@ export async function POST(req:Request){
   try {await takeSlot('videos',3);} catch(e){job.status='failed';job.error=e instanceof Error?e.message:'Generation limit reached';await writeRecord(path,job,true);return reply({job},429);}
   // Reserve first. Never retry a paid POST after any ambiguous failure.
   try {
-   const data=await heygen('videos',{...(faceData?{type:'image',image:{type:'base64',media_type:'image/jpeg',data:faceData}}:{type:'avatar',avatar_id:creator.lookId}),voice_id:creator.voiceId,script:'This is an AI-presented promotion. '+input.script,title:`InBFF: ${input.product.name}`,aspect_ratio:'9:16',resolution:'720p'});
+   const data=await heygen('videos',{...(faceData?{type:'image',image:{type:'base64',media_type:'image/jpeg',data:faceData}}:{type:'avatar',avatar_id:creator.lookId}),...voice,script:disclosedScript(input.script,input.product.language),title:`InBFF: ${input.product.name}`,aspect_ratio:'9:16',resolution:'1080p'});
    if(typeof data.video_id!=='string')throw new Error('HeyGen did not return a video ID');
    job.providerId=data.video_id;job.status='pending';delete job.error;await writeRecord(path,job,true);
    return reply({job},202);
