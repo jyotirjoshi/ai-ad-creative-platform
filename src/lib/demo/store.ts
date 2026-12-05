@@ -16,6 +16,6 @@ export async function reserve(path:string,value:unknown) {
 export async function takeSlot(kind:string,limit:number) {
  const day=new Date().toISOString().slice(0,10);
  for(let i=0;i<limit;i++)if(await reserve(`demo/limits/${kind}/${day}/${i}.json`,{at:Date.now()}))return;
- throw new Error(`Today's demo ${kind} limit is reached. Try again tomorrow.`);
+ throw new Error(`Today's ${kind} limit is reached. Try again tomorrow.`);
 }
-export async function historyPaths(){return (await list({prefix:'demo/jobs/',limit:1000})).blobs.map(b=>b.pathname).reverse().slice(0,30);}
+export async function historyPaths(){return (await list({prefix:'demo/jobs/',limit:1000})).blobs.sort((a,b)=>b.uploadedAt.getTime()-a.uploadedAt.getTime()).slice(0,30).map(b=>b.pathname);}

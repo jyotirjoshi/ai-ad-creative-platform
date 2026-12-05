@@ -36,6 +36,7 @@ async function jsonRequest(
 export async function draftScript(
   product: ProductSnapshot,
   videoType: VideoType,
+  productImageDataUrl?: string,
 ) {
   const gemini = Boolean(process.env.GEMINI_API_KEY);
   const response = await jsonRequest(
@@ -66,7 +67,7 @@ export async function draftScript(
         },
         {
           role: "user",
-          content: JSON.stringify({
+          content: productImageDataUrl ? [{type:"text",text:JSON.stringify({format:videoType,product, instruction:"Use the image only for visible appearance. Never infer performance, materials, or claims not supplied in product facts."})},{type:"image_url",image_url:{url:productImageDataUrl}}] : JSON.stringify({
             format: videoType,
             product: {
               brand: product.brandName,
