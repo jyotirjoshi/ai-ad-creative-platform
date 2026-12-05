@@ -99,8 +99,8 @@ export async function bulkMetaLaunch(input: MetaLaunchInput): Promise<string> {
           headline: asset.headline || "Untitled",
           bodyText: asset.bodyCopy || "",
           imageUrl: asset.imageUrl || "",
-          videoUrl: asset.videoUrl,
-          linkUrl: campaign.metadata?.linkUrl || "https://example.com",
+          videoUrl: asset.videoUrl || undefined,
+          linkUrl: (campaign.metadata as { linkUrl?: string } | null)?.linkUrl || "https://example.com",
         },
       );
 

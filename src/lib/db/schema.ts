@@ -10,6 +10,9 @@ import {
   pgEnum,
   serial,
   customType,
+  uniqueIndex,
+  check,
+  index,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 
@@ -96,19 +99,20 @@ export const users = pgTable("users", {
 export const accounts = pgTable("accounts", {
   id: uuid().defaultRandom().primaryKey(),
   userId: uuid().references(() => users.id, { onDelete: "cascade" }).notNull(),
+  type: text("type").$type<import("next-auth/adapters").AdapterAccount["type"]>().notNull(),
   provider: text().notNull(),
   providerAccountId: text().notNull(),
-  refreshToken: text(),
-  accessToken: text(),
-  expiresAt: timestamp({ mode: "date" }),
-  tokenType: text(),
+  refresh_token: text("refreshToken"),
+  access_token: text("accessToken"),
+  expires_at: integer("expires_at"),
+  token_type: text("tokenType"),
   scope: text(),
-  idToken: text(),
-  sessionState: text(),
+  id_token: text("idToken"),
+  session_state: text("sessionState"),
 });
 
 export const sessions = pgTable("sessions", {
-  id: text().primaryKey(),
+  sessionToken: text("id").primaryKey(),
   userId: uuid().references(() => users.id, { onDelete: "cascade" }).notNull(),
   expires: timestamp({ mode: "date" }).notNull(),
 });
@@ -188,7 +192,7 @@ export const adRadarItems = pgTable("ad_radar_items", {
   isActive: boolean().default(true),
   daysRunning: integer(),
   isLikelyWinner: boolean().default(false),
-  embedding: vector(1536),
+  embedding: vector("embedding", { dimensions: 1536 }),
   metadata: jsonb(),
   createdAt: timestamp({ mode: "date" }).defaultNow().notNull(),
 });
@@ -223,7 +227,7 @@ export const personas = pgTable("personas", {
   desires: jsonb().$type<string[]>().default([]),
   language: jsonb().$type<string[]>().default([]),
   demographics: jsonb(),
-  embedding: vector(1536),
+  embedding: vector("embedding", { dimensions: 1536 }),
   createdAt: timestamp({ mode: "date" }).defaultNow().notNull(),
 });
 
@@ -386,7 +390,7 @@ export const learnings = pgTable("learnings", {
   source: learningSourceEnum().notNull(),
   text: text().notNull(),
   category: text(),
-  embedding: vector(1536),
+  embedding: vector("embedding", { dimensions: 1536 }),
   relatedAssetId: uuid().references(() => generatedAssets.id, { onDelete: "set null" }),
   weight: integer().default(1),
   createdAt: timestamp({ mode: "date" }).defaultNow().notNull(),
@@ -523,3 +527,54 @@ export interface ChatMessage {
   toolResult?: unknown;
   createdAt: string;
 }
+
+// AI UGC Studio: product snapshots refer to the existing brand catalog; no duplicate product store.
+export const videoGenerations = pgTable("video_generations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  workspaceId: uuid("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }).notNull(),
+  productId: text("product_id").notNull(),
+  product: jsonb("product").$type<import("../ai-video/contracts").ProductSnapshot>().notNull(),
+  provider: text("provider").default("heygen-avatar-iv+creatomate").notNull(),
+  avatarId: text("avatar_id").notNull(),
+  avatar: jsonb("avatar").$type<import("../ai-video/contracts").Avatar>().notNull(),
+  script: text("script").notNull(),
+  videoType: text("video_type").$type<import("../ai-video/contracts").VideoType>().notNull(),
+  status: text("status").$type<import("../ai-video/contracts").VideoStatus>().default("queued").notNull(),
+  providerJobId: text("provider_job_id"),
+  renderJobId: text("render_job_id"),
+  presenterUrl: text("presenter_url"),
+  videoUrl: text("video_url"),
+  thumbnailUrl: text("thumbnail_url"),
+  storageKey: text("storage_key"),
+  thumbnailKey: text("thumbnail_key"),
+  campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+  affiliateUrl: text("affiliate_url"),
+  requestId: uuid("request_id").notNull().unique(),
+  requestHash: text("request_hash").notNull(),
+  approvedAt: timestamp("approved_at", { mode: "date" }).notNull(),
+  rightsConfirmedAt: timestamp("rights_confirmed_at", { mode: "date" }).notNull(),
+  estimatedCostUsd: decimal("estimated_cost_usd", { precision: 10, scale: 4 }),
+  durationSeconds: decimal("duration_seconds", { precision: 10, scale: 2 }),
+  error: text("error"),
+  attempts: integer("attempts").default(0).notNull(),
+  leaseToken: uuid("lease_token"),
+  leaseUntil: timestamp("lease_until", { mode: "date" }),
+  nextAttemptAt: timestamp("next_attempt_at", { mode: "date" }).defaultNow().notNull(),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
+  completedAt: timestamp("completed_at", { mode: "date" }),
+}, table => [
+  uniqueIndex("video_one_active_per_user").on(table.userId).where(sql`${table.status} in ('queued', 'submitting_presenter', 'presenter', 'submitting_render', 'rendering', 'storing', 'needs_review')`),
+  index("video_history_idx").on(table.userId, table.workspaceId, table.createdAt),
+  index("video_recovery_idx").on(table.status, table.nextAttemptAt),
+  check("video_format_check", sql`${table.videoType} in ('product_recommendation', 'product_showcase', 'ugc_advertisement')`),
+  check("video_status_check", sql`${table.status} in ('queued', 'submitting_presenter', 'presenter', 'submitting_render', 'rendering', 'storing', 'completed', 'failed', 'needs_review')`),
+  check("video_completed_check", sql`${table.status} <> 'completed' or (${table.storageKey} is not null and ${table.videoUrl} is not null and ${table.completedAt} is not null)`),
+]);
+
+export const aiVideoUsage = pgTable("ai_video_usage", {
+  key: text("key").primaryKey(),
+  count: integer("count").default(1).notNull(),
+  expiresAt: timestamp("expires_at", { mode: "date" }).notNull(),
+});

@@ -1,3 +1,4 @@
+import { convertToModelMessages } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/config";
 import { runCampaignPlanner } from "@/lib/campaign-planner/agent";
@@ -18,14 +19,14 @@ export async function POST(req: NextRequest) {
 
   const { messages, brandProfileId, researchId } = await req.json();
 
-  const result = await runCampaignPlanner(messages, {
+  const result = await runCampaignPlanner(await convertToModelMessages(messages), {
     workspaceId,
     brandProfileId,
     researchId,
     userId: session.user.id,
   });
 
-  return result.toDataStreamResponse();
+  return result.toUIMessageStreamResponse();
 }
 
 export async function GET(req: NextRequest) {

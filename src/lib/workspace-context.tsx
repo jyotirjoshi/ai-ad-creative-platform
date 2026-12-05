@@ -23,7 +23,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     fetch("/api/workspaces")
       .then((r) => r.json())
       .then((data) => {
-        if (data.workspaces?.length > 0 && !stored) {
+        if (data.workspaces?.length > 0 && (!stored || data.pilot)) {
           localStorage.setItem("workspaceId", data.workspaces[0].id);
           setWorkspaceIdState(data.workspaces[0].id);
         }

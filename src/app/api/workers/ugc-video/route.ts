@@ -1,32 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
-import { verifyWorkerRequest, unauthorized } from "../_verify";
-import { generateUgcVideo } from "@/lib/ugc-video";
-
-export const maxDuration = 60;
-
-export async function POST(req: NextRequest) {
-  const { valid, body } = await verifyWorkerRequest(req);
-  if (!valid) return unauthorized();
-
-  const {
-    conceptId, creatorId, workspaceId, userId,
-    brandName, product, hook, persona, toneWords, duration,
-  } = body as {
-    conceptId: string;
-    creatorId: string;
-    workspaceId: string;
-    userId: string;
-    brandName: string;
-    product: string;
-    hook: string;
-    persona: string;
-    toneWords: string[];
-    duration: number;
-  };
-
-  const assetId = await generateUgcVideo(
-    conceptId, creatorId, workspaceId, userId,
-    brandName, product, hook, persona, toneWords, duration,
-  );
-  return NextResponse.json({ ok: true, assetId });
+import { NextResponse } from "next/server";
+// Retire the legacy unapproved-script GPU pipeline. Old jobs must not incur further charges.
+export async function POST() {
+  return NextResponse.json({ error: "The legacy UGC pipeline has been retired. Use AI UGC Studio at /dashboard/ugc-videos." }, { status: 410 });
 }

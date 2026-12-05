@@ -37,7 +37,6 @@ export async function callClaude(
       const response = await anthropic.messages.create({
         model,
         max_tokens: opts.maxTokens || 4096,
-        temperature: opts.temperature ?? 0.7,
         system: opts.systemPrompt,
         messages: [{ role: "user", content: prompt }],
       });

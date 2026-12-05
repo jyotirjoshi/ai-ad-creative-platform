@@ -3,7 +3,7 @@ import { WorkspaceProvider } from "@/lib/workspace-context";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AI Ad Creative Platform",
+  title: "InBFF | AI Creative Studio",
   description: "Generate, test, and scale ad creative with AI",
 };
 

@@ -1,41 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth/config";
-import { getQueue } from "@/lib/queue";
-
-export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const workspaceId = req.headers.get("x-workspace-id");
-  if (!workspaceId) {
-    return NextResponse.json({ error: "Workspace required" }, { status: 400 });
-  }
-
-  const {
-    conceptId,
-    creatorId,
-    brandName,
-    product,
-    hook,
-    persona,
-    toneWords,
-    duration,
-  } = await req.json();
-
-  await getQueue("ugcVideo").add("generate-ugc-video", {
-    conceptId,
-    creatorId,
-    workspaceId,
-    userId: session.user.id,
-    brandName,
-    product,
-    hook,
-    persona,
-    toneWords,
-    duration: duration ?? 15,
-  });
-
-  return NextResponse.json({ status: "queued" });
+import { NextResponse } from "next/server";
+// Retire the legacy unapproved-script GPU pipeline. Old jobs must not incur further charges.
+export async function POST() {
+  return NextResponse.json({ error: "The legacy UGC pipeline has been retired. Use AI UGC Studio at /dashboard/ugc-videos." }, { status: 410 });
 }

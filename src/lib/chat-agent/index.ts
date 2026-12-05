@@ -50,7 +50,7 @@ CRITICAL RULES:
 
 const readBrandProfileTool = tool({
   description: "Read the full brand profile including products, value props, tone, palette, and audience",
-  parameters: z.object({
+  inputSchema: z.object({
     brandProfileId: z.string().uuid(),
   }),
   execute: async ({ brandProfileId }) => {
@@ -74,7 +74,7 @@ const readBrandProfileTool = tool({
 
 const readPersonasTool = tool({
   description: "Read all personas (pains, desires, language) and audience gaps from research",
-  parameters: z.object({
+  inputSchema: z.object({
     researchId: z.string().uuid(),
   }),
   execute: async ({ researchId }) => {
@@ -107,7 +107,7 @@ const readPersonasTool = tool({
 
 const readRadarWinnersTool = tool({
   description: "Read competitor ads flagged as likely winners (long-running) from Ad Radar",
-  parameters: z.object({
+  inputSchema: z.object({
     workspaceId: z.string().uuid(),
     limit: z.number().default(20),
   }),
@@ -138,7 +138,7 @@ const readRadarWinnersTool = tool({
 
 const listFormatsTool = tool({
   description: "List all available ad format templates (meme, tweet, billboard, etc.)",
-  parameters: z.object({}),
+  inputSchema: z.object({}),
   execute: async () => {
     const templates = await db
       .select()
@@ -149,7 +149,7 @@ const listFormatsTool = tool({
 
 const saveCampaignTool = tool({
   description: "Save a new campaign with concepts to the database",
-  parameters: z.object({
+  inputSchema: z.object({
     workspaceId: z.string().uuid(),
     brandProfileId: z.string().uuid().optional(),
     researchId: z.string().uuid().optional(),
@@ -204,7 +204,7 @@ const saveCampaignTool = tool({
 
 const generateMoreAdsTool = tool({
   description: "Generate more ad variants similar to a winning asset. Charges credits. MUST get user confirmation first.",
-  parameters: z.object({
+  inputSchema: z.object({
     assetId: z.string().uuid().describe("The ID of the winning asset to replicate"),
     count: z.number().min(1).max(20).describe("How many variants to generate"),
     confirmed: z.boolean().describe("Must be true — user must confirm before generating"),
@@ -246,7 +246,7 @@ const generateMoreAdsTool = tool({
 
 const launchMetaAdsTool = tool({
   description: "Launch approved ads on Meta Ads. This spends ad budget. MUST get explicit user confirmation with the budget amount.",
-  parameters: z.object({
+  inputSchema: z.object({
     campaignId: z.string().uuid(),
     budgetDaily: z.number().positive().describe("Daily budget in dollars"),
     confirmed: z.boolean().describe("Must be true — user must confirm the budget before launching"),
@@ -282,7 +282,7 @@ const launchMetaAdsTool = tool({
 
 const getPerformanceSummaryTool = tool({
   description: "Get a summary of ad performance results, including winners and losers",
-  parameters: z.object({
+  inputSchema: z.object({
     workspaceId: z.string().uuid(),
   }),
   execute: async ({ workspaceId }) => {
@@ -318,7 +318,7 @@ const getPerformanceSummaryTool = tool({
 
 const getRecentLearningsTool = tool({
   description: "Get recent learnings from rejections and performance results",
-  parameters: z.object({
+  inputSchema: z.object({
     workspaceId: z.string().uuid(),
     limit: z.number().default(10),
   }),
@@ -353,7 +353,7 @@ const chatTools = {
 // ─── Chat Stream ─────────────────────────────────────────
 
 export async function runChatAgent(
-  messages: Array<{ role: "user" | "assistant"; content: string }>,
+  messages: import("ai").ModelMessage[],
   context: {
     workspaceId: string;
     userId: string;

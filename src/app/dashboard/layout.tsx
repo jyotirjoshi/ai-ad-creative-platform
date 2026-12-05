@@ -14,7 +14,7 @@ const navItems = [
   { href: "/dashboard/static-ads", label: "Static Ads", icon: "🖼️" },
   { href: "/dashboard/remix", label: "Remix Anything", icon: "🔄" },
   { href: "/dashboard/creators", label: "Creator Studio", icon: "🎭" },
-  { href: "/dashboard/ugc-videos", label: "UGC Videos", icon: "📹" },
+  { href: "/dashboard/ugc-videos", label: "AI UGC Studio", icon: "📹" },
   { href: "/dashboard/approval-queue", label: "Approval Queue", icon: "✅" },
   { href: "/dashboard/calendar", label: "Calendar", icon: "📅" },
   { href: "/dashboard/meta-launch", label: "Meta Launch", icon: "🚀" },
@@ -41,7 +41,7 @@ export default function DashboardLayout({
       >
         <div className="flex h-16 items-center border-b border-[var(--border)] px-6">
           <Link href="/dashboard" className="text-lg font-bold text-[var(--foreground)]">
-            AI Ad Creative
+            InBFF
           </Link>
         </div>
         <nav className="space-y-1 overflow-y-auto p-3" style={{ maxHeight: "calc(100vh - 4rem)" }}>

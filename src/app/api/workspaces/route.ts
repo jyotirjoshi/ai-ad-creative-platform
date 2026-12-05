@@ -1,3 +1,4 @@
+import { pilotEnabled, pilotAuthorized, pilotIdentity } from "@/lib/ai-video/pilot";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/config";
 import { createWorkspace } from "@/lib/billing/plans";
@@ -9,6 +10,12 @@ import { eq } from "drizzle-orm";
  * GET /api/workspaces — list workspaces for the current user.
  */
 export async function GET(req: NextRequest) {
+  if (pilotEnabled()) {
+    if (!(await pilotAuthorized(req.headers))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const identity = pilotIdentity()!;
+    const rows = await db.select().from(workspaces).where(eq(workspaces.id, identity.workspaceId));
+    return NextResponse.json({ workspaces: rows.filter(w => w.ownerId === identity.userId), pilot: true });
+  }
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

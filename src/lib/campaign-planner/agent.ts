@@ -31,7 +31,7 @@ Rules:
 - If learnings show a hook type fails, avoid it`;
 
 export async function runCampaignPlanner(
-  messages: Array<{ role: "user" | "assistant"; content: string }>,
+  messages: import("ai").ModelMessage[],
   context: {
     workspaceId: string;
     brandProfileId?: string;

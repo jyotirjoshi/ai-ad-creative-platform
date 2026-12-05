@@ -141,3 +141,14 @@ export async function getUploadUrl(
 
   return { uploadUrl, publicUrl };
 }
+
+/** Private, durable AI-video storage. Persist keys, never expiring signed URLs. */
+export async function storeVideoObject(key: string, body: Buffer, contentType: string) {
+  await getClient().send(new PutObjectCommand({ Bucket: getBucket(), Key: key, Body: body, ContentType: contentType }));
+}
+export async function videoObjectUrl(key: string, downloadName?: string) {
+  return getSignedUrl(getClient(), new GetObjectCommand({
+    Bucket: getBucket(), Key: key,
+    ...(downloadName ? { ResponseContentDisposition: `attachment; filename="${downloadName}"` } : {}),
+  }), { expiresIn: 900 });
+}

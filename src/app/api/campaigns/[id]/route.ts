@@ -1,50 +1,32 @@
-import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth/config";
+import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { campaigns, campaignConcepts } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
-
-export async function GET(
-  req: NextRequest,
-  { params }: { params: { id: string } },
-) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const [campaign] = await db
-    .select()
-    .from(campaigns)
-    .where(eq(campaigns.id, params.id))
-    .limit(1);
-
-  if (!campaign) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  }
-
-  const concepts = await db
-    .select()
-    .from(campaignConcepts)
-    .where(eq(campaignConcepts.campaignId, params.id));
-
-  return NextResponse.json({ campaign, concepts });
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { context, HttpError, route } from "@/lib/ai-video/access";
+async function ownedCampaign(req: Request, id: string) {
+  const ctx = await context(req);
+  z.string().uuid().parse(id);
+  const [campaign] = await db.select().from(campaigns).where(and(eq(campaigns.id, id), eq(campaigns.workspaceId, ctx.workspaceId)));
+  if (!campaign) throw new HttpError(404, "Campaign not found");
+  return campaign;
 }
-
-export async function PATCH(
-  req: NextRequest,
-  { params }: { params: { id: string } },
-) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const updates = await req.json();
-  await db
-    .update(campaigns)
-    .set({ ...updates, updatedAt: new Date() })
-    .where(eq(campaigns.id, params.id));
-
-  return NextResponse.json({ status: "updated" });
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return route(async () => {
+    const campaign = await ownedCampaign(req, (await params).id);
+    const concepts = await db.select().from(campaignConcepts).where(eq(campaignConcepts.campaignId, campaign.id));
+    return NextResponse.json({ campaign, concepts });
+  });
+}
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return route(async () => {
+    const campaign = await ownedCampaign(req, (await params).id);
+    const updates = z.object({ name: z.string().trim().min(1).max(200).optional(), affiliateUrl: z.string().url().startsWith("https://").nullable().optional() }).strict().parse(await req.json());
+    await db.update(campaigns).set({
+      ...(updates.name ? { name: updates.name } : {}),
+      ...(updates.affiliateUrl !== undefined ? { metadata: { ...(campaign.metadata as Record<string, unknown> || {}), affiliateUrl: updates.affiliateUrl } } : {}),
+      updatedAt: new Date(),
+    }).where(eq(campaigns.id, campaign.id));
+    return NextResponse.json({ status: "updated" });
+  });
 }

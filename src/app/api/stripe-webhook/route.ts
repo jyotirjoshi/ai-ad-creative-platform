@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const event = await handleWebhook(payload, signature);
-    await handleStripeSubscription(event as {
+    await handleStripeSubscription(event as unknown as {
       type: string;
       data: { object: Record<string, unknown> };
     });
